@@ -15,7 +15,7 @@ export default function EasyPaisaCheckout({
   platformFeeRate = 0.05,
   onPaymentSuccess,
 }) {
-  const [direction, setDirection] = useState("OUTGOING");
+  const [direction, setDirection] = useState("INCOMING");
   const [senderAccountOrPhone, setSenderAccountOrPhone] = useState("");
   const [receiverAccountOrPhone, setReceiverAccountOrPhone] = useState("0300-SABZETECH");
   const [amountInput, setAmountInput] = useState(String(defaultAmount));
@@ -67,6 +67,7 @@ export default function EasyPaisaCheckout({
   const validAmount = Number.isFinite(numericAmount) && numericAmount > 0 ? numericAmount : 0;
   const previewFee = Number((validAmount * platformFeeRate).toFixed(2));
   const previewNet = Number((validAmount - previewFee).toFixed(2));
+  const receiverLabel = receiverAccountOrPhone.trim() || "0300-SABZETECH";
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -79,7 +80,7 @@ export default function EasyPaisaCheckout({
     }
 
     if (!senderAccountOrPhone.trim() || !trxId.trim()) {
-      setError("Sender EasyPaisa phone/account and Transaction ID (TrxId) are required.");
+      setError("Sender EasyPaisa number and Transaction ID (TrxId) are required.");
       return;
     }
 
@@ -101,8 +102,9 @@ export default function EasyPaisaCheckout({
           userId: Number(userId),
           monitoringStationId: Number(monitoringStationId),
           direction,
+          paymentChannel: "EasyPaisa",
           senderAccountOrPhone: senderAccountOrPhone.trim(),
-          receiverAccountOrPhone: receiverAccountOrPhone.trim() || "0300-SABZETECH",
+          receiverAccountOrPhone: receiverLabel,
           planCode,
           trxId: trxId.trim(),
           note: note.trim(),
@@ -165,6 +167,12 @@ export default function EasyPaisaCheckout({
     }
   };
 
+  const latestVerifiedIncoming = ledger.transactions.find(
+    (tx) =>
+      tx.status === "VERIFIED" &&
+      String(tx.direction || "").toUpperCase() === "INCOMING"
+  );
+
   const s = ledger.summary;
   const trimmedFilter = clientFilter.trim().toLowerCase();
   const visibleTransactions = trimmedFilter
@@ -213,11 +221,29 @@ export default function EasyPaisaCheckout({
         </span>
       </div>
 
-      <p style={{ margin: "0 0 12px", fontSize: "0.84rem", color: "#42544B" }}>
-        Plan: <strong>{planCode}</strong> · Client/User <strong>#{userId}</strong> · Station{" "}
-        <strong>#{monitoringStationId}</strong> · Platform Fee ({Math.round(platformFeeRate * 100)}%):{" "}
-        <strong>PKR {previewFee}</strong> · Net to Receiver: <strong>PKR {previewNet}</strong>
+      <p style={{ margin: "0 0 10px", fontSize: "0.82rem", color: "#42544B" }}>
+        Personal wallet-to-wallet EasyPaisa fee: <strong>PKR 0</strong> · Internal Platform Fee (
+        {Math.round(platformFeeRate * 100)}%): <strong>PKR {previewFee}</strong> · Net to Receiver:{" "}
+        <strong>PKR {previewNet}</strong>
       </p>
+
+      {latestVerifiedIncoming && (
+        <div
+          style={{
+            background: "#0F291E",
+            color: "#FAF6F0",
+            borderRadius: "8px",
+            padding: "10px 12px",
+            marginBottom: "12px",
+            fontSize: "0.84rem",
+            fontWeight: 600,
+          }}
+        >
+          Payment received to <strong>{latestVerifiedIncoming.receiverAccountOrPhone}</strong> via{" "}
+          <strong>EasyPaisa</strong> from <strong>{latestVerifiedIncoming.senderAccountOrPhone}</strong>{" "}
+          (PKR {latestVerifiedIncoming.amount} · TrxId: {latestVerifiedIncoming.trxId})
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} style={{ display: "grid", gap: "10px" }}>
         <select
@@ -233,13 +259,13 @@ export default function EasyPaisaCheckout({
             color: "#14241C",
           }}
         >
-          <option value="OUTGOING">Direction: GOING OUT (Sender Paying)</option>
-          <option value="INCOMING">Direction: COMING IN (Receiver / Platform Credit)</option>
+          <option value="INCOMING">Direction: COMING IN (Customer Paid Us via EasyPaisa)</option>
+          <option value="OUTGOING">Direction: GOING OUT (Refund / Payout)</option>
         </select>
 
         <input
           type="tel"
-          placeholder="Sender EasyPaisa Number / Account (03XXXXXXXXX)"
+          placeholder="Sender EasyPaisa Number (03XXXXXXXXX)"
           value={senderAccountOrPhone}
           onChange={(e) => setSenderAccountOrPhone(e.target.value)}
           required
@@ -256,7 +282,7 @@ export default function EasyPaisaCheckout({
 
         <input
           type="text"
-          placeholder="Receiver / Service Provider EasyPaisa Account (e.g. 0300-SABZETECH)"
+          placeholder="Receiver EasyPaisa Account (e.g. 0300-SABZETECH)"
           value={receiverAccountOrPhone}
           onChange={(e) => setReceiverAccountOrPhone(e.target.value)}
           style={{
@@ -269,6 +295,38 @@ export default function EasyPaisaCheckout({
             color: "#14241C",
           }}
         />
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "1fr auto 1fr",
+            alignItems: "center",
+            gap: "8px",
+            background: "#FFFFFF",
+            border: "1px solid #DFD8CC",
+            borderRadius: "8px",
+            padding: "10px",
+            fontSize: "0.82rem",
+          }}
+        >
+          <div>
+            <div style={{ color: "#5A6B62", fontSize: "0.72rem" }}>SENDER</div>
+            <strong>{senderAccountOrPhone || "—"}</strong>
+            <div style={{ color: "#9E2A15", fontWeight: 700 }}>
+              {direction === "INCOMING" ? "Paid via EasyPaisa" : `-PKR ${validAmount}`}
+            </div>
+          </div>
+          <div style={{ fontWeight: 800, color: "#0F291E" }}>
+            {direction === "INCOMING" ? "→ IN" : "→ OUT"}
+          </div>
+          <div style={{ textAlign: "right" }}>
+            <div style={{ color: "#5A6B62", fontSize: "0.72rem" }}>RECEIVER</div>
+            <strong>{receiverLabel}</strong>
+            <div style={{ color: "#143326", fontWeight: 700 }}>
+              {direction === "INCOMING" ? `+PKR ${previewNet} net` : `Payout PKR ${validAmount}`}
+            </div>
+          </div>
+        </div>
 
         <input
           type="number"
@@ -308,7 +366,7 @@ export default function EasyPaisaCheckout({
 
         <input
           type="text"
-          placeholder="Details / Note (e.g., Monthly telemetry plan, Station #2)"
+          placeholder="Details / Note (e.g., Client #3 monthly plan, Station #2)"
           value={note}
           onChange={(e) => setNote(e.target.value)}
           style={{
@@ -351,10 +409,11 @@ export default function EasyPaisaCheckout({
               fontWeight: 600,
             }}
           >
-            Receipt #{receipt.transactionId} ({receipt.status}) ·{" "}
-            {receipt.direction === "INCOMING" ? "↓ COMING" : "↑ GOING"} · TrxId: {receipt.trxId} ·
-            From {receipt.senderAccountOrPhone} → To {receipt.receiverAccountOrPhone} · Amount: PKR{" "}
-            {receipt.amount} · Fee: PKR {receipt.platformFee} · Net: PKR {receipt.netToReceiver}
+            {receipt.status === "VERIFIED" && receipt.direction === "INCOMING"
+              ? `Payment received to ${receipt.receiverAccountOrPhone} via EasyPaisa from ${receipt.senderAccountOrPhone} · `
+              : `Receipt #${receipt.transactionId} (${receipt.status}) · `}
+            TrxId: {receipt.trxId} · Amount: PKR {receipt.amount} · Fee: PKR {receipt.platformFee} ·
+            Net: PKR {receipt.netToReceiver}
             {receipt.note ? ` · Note: ${receipt.note}` : ""}
           </div>
         )}
@@ -373,7 +432,7 @@ export default function EasyPaisaCheckout({
             cursor: "pointer",
           }}
         >
-          {submitting ? "Recording EasyPaisa Payment..." : "Send & Record EasyPaisa Payment"}
+          {submitting ? "Recording EasyPaisa Payment..." : "Record EasyPaisa Payment"}
         </button>
       </form>
 
@@ -398,71 +457,29 @@ export default function EasyPaisaCheckout({
             marginBottom: "10px",
           }}
         >
-          <div
-            style={{
-              background: "#FFFFFF",
-              border: "1px solid #DFD8CC",
-              borderRadius: "8px",
-              padding: "8px",
-            }}
-          >
-            <div style={{ fontSize: "0.72rem", color: "#5A6B62" }}>
-              Platform Account (All Charges)
-            </div>
-            <div style={{ fontWeight: 700, color: "#0F291E" }}>
-              PKR {s.totalPlatformCharges}
-            </div>
+          <div style={{ background: "#FFFFFF", border: "1px solid #DFD8CC", borderRadius: "8px", padding: "8px" }}>
+            <div style={{ fontSize: "0.72rem", color: "#5A6B62" }}>Platform Account (All Charges)</div>
+            <div style={{ fontWeight: 700, color: "#0F291E" }}>PKR {s.totalPlatformCharges}</div>
           </div>
-          <div
-            style={{
-              background: "#FFFFFF",
-              border: "1px solid #DFD8CC",
-              borderRadius: "8px",
-              padding: "8px",
-            }}
-          >
-            <div style={{ fontSize: "0.72rem", color: "#5A6B62" }}>
-              Platform Account (Verified Fee)
-            </div>
-            <div style={{ fontWeight: 700, color: "#143326" }}>
-              PKR {s.verifiedPlatformCharges}
-            </div>
+          <div style={{ background: "#FFFFFF", border: "1px solid #DFD8CC", borderRadius: "8px", padding: "8px" }}>
+            <div style={{ fontSize: "0.72rem", color: "#5A6B62" }}>Platform Account (Verified Fee)</div>
+            <div style={{ fontWeight: 700, color: "#143326" }}>PKR {s.verifiedPlatformCharges}</div>
           </div>
-          <div
-            style={{
-              background: "#FFFFFF",
-              border: "1px solid #DFD8CC",
-              borderRadius: "8px",
-              padding: "8px",
-            }}
-          >
-            <div style={{ fontSize: "0.72rem", color: "#5A6B62" }}>
-              Gross / Verified Client Volume
-            </div>
+          <div style={{ background: "#FFFFFF", border: "1px solid #DFD8CC", borderRadius: "8px", padding: "8px" }}>
+            <div style={{ fontSize: "0.72rem", color: "#5A6B62" }}>Gross / Verified Client Volume</div>
             <div style={{ fontWeight: 700, color: "#0F291E" }}>
               PKR {s.totalGrossAmount} / {s.totalVerifiedAmount}
             </div>
           </div>
-          <div
-            style={{
-              background: "#FFFFFF",
-              border: "1px solid #DFD8CC",
-              borderRadius: "8px",
-              padding: "8px",
-            }}
-          >
-            <div style={{ fontSize: "0.72rem", color: "#5A6B62" }}>
-              Net to Receiver / Provider
-            </div>
-            <div style={{ fontWeight: 700, color: "#0F291E" }}>
-              PKR {s.totalNetToReceivers}
-            </div>
+          <div style={{ background: "#FFFFFF", border: "1px solid #DFD8CC", borderRadius: "8px", padding: "8px" }}>
+            <div style={{ fontSize: "0.72rem", color: "#5A6B62" }}>Net to Receiver / Provider</div>
+            <div style={{ fontWeight: 700, color: "#0F291E" }}>PKR {s.totalNetToReceivers}</div>
           </div>
         </div>
 
         <input
           type="text"
-          placeholder="Filter ledger by User #, GOING/INCOMING, account, TrxId, or note..."
+          placeholder="Filter ledger by User #, INCOMING/OUTGOING, account, TrxId, or note..."
           value={clientFilter}
           onChange={(e) => setClientFilter(e.target.value)}
           style={{
@@ -482,6 +499,7 @@ export default function EasyPaisaCheckout({
           <div style={{ display: "grid", gap: "8px" }}>
             {visibleTransactions.map((tx) => {
               const isIncoming = String(tx.direction || "").toUpperCase() === "INCOMING";
+              const isVerified = tx.status === "VERIFIED";
               return (
                 <div
                   key={tx.transactionId}
@@ -512,15 +530,18 @@ export default function EasyPaisaCheckout({
                     >
                       {isIncoming ? "↓ COMING IN" : "↑ GOING OUT"}
                     </span>
-                    <strong>Client/User #{tx.userId}</strong> · From{" "}
-                    <strong>{tx.senderAccountOrPhone}</strong> → To{" "}
-                    <strong>{tx.receiverAccountOrPhone}</strong> · Amount:{" "}
-                    <strong>PKR {tx.amount}</strong> · Fee: <strong>PKR {tx.platformFee}</strong>{" "}
-                    · Net: PKR {tx.netToReceiver} · TrxId: <code>{tx.trxId}</code> ·{" "}
-                    <strong>{tx.status}</strong>
+                    <strong>
+                      {isVerified && isIncoming
+                        ? `Received to ${tx.receiverAccountOrPhone} via EasyPaisa`
+                        : `Client/User #${tx.userId}`}
+                    </strong>{" "}
+                    · From <strong>{tx.senderAccountOrPhone}</strong> → To{" "}
+                    <strong>{tx.receiverAccountOrPhone}</strong> · PKR <strong>{tx.amount}</strong> ·
+                    Fee: PKR {tx.platformFee} · Net: PKR {tx.netToReceiver} · TrxId:{" "}
+                    <code>{tx.trxId}</code> · <strong>{tx.status}</strong>
                     {tx.note ? ` · Details: ${tx.note}` : ""}
                   </div>
-                  {tx.status !== "VERIFIED" && (
+                  {!isVerified && (
                     <button
                       type="button"
                       disabled={verifyingId === tx.transactionId}
