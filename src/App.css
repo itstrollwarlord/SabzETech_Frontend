@@ -79,6 +79,24 @@ body {
   }
 }
 
+@keyframes sabzeSoftFlicker {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.84;
+  }
+}
+
+@keyframes sabzeCriticalPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(158, 42, 21, 0.38);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(158, 42, 21, 0);
+  }
+}
+
 @keyframes dotPulseFast {
   0%, 100% {
     transform: scale(1);
@@ -720,7 +738,7 @@ tbody tr:hover {
 }
 
 /* =========================================================
-   AI Leaf Scanner Screen
+   AI Leaf Scanner & Condition Report Card
    ========================================================= */
 .scanner-desc {
   margin: 0 0 14px;
@@ -844,6 +862,90 @@ tbody tr:hover {
   border-radius: 999px;
 }
 
+.ai-scan-card {
+  background: var(--cream-surface);
+  border: 1px solid var(--cream-border);
+  border-radius: 12px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.ai-condition-banner {
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.ai-condition-kicker {
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.ai-condition-title {
+  margin: 4px 0 0;
+  font-size: 1.06rem;
+  font-weight: 800;
+}
+
+.ai-condition-healthy {
+  background: var(--forest-pill);
+  color: #FAF6F0;
+  border: 1px solid #24523D;
+}
+
+.ai-condition-warning {
+  background: var(--coral);
+  color: #FFFFFF;
+  border: 1px solid var(--coral-hover);
+  animation: sabzeSoftFlicker var(--flicker-warning) ease-in-out infinite;
+}
+
+.ai-condition-critical {
+  background: #7A1C12;
+  color: #FFF5F3;
+  border: 2px solid var(--coral);
+  animation: sabzeCriticalPulse var(--flicker-critical) ease-in-out infinite;
+}
+
+.ai-comparison-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ai-spec-box,
+.ai-issues-box {
+  background: var(--cream-card);
+  border: 1px solid var(--cream-border);
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 0.84rem;
+  color: var(--forest-ink);
+}
+
+.ai-spec-box h4,
+.ai-issues-box h4 {
+  margin: 0 0 8px;
+  color: var(--forest-ink);
+  font-size: 0.9rem;
+}
+
+.ai-spec-box p {
+  margin: 4px 0;
+}
+
+.ai-issues-box ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.ai-issues-box li {
+  margin-bottom: 4px;
+}
+
 /* =========================================================
    Responsive & Reduced Motion
    ========================================================= */
@@ -853,6 +955,12 @@ tbody tr:hover {
   }
 
   .workbench-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .ai-comparison-grid {
     grid-template-columns: 1fr;
   }
 }
@@ -886,7 +994,9 @@ tbody tr:hover {
 @media (prefers-reduced-motion: reduce) {
   .ledger-cell,
   .sabz-led-bulb,
-  .dot {
+  .dot,
+  .ai-condition-warning,
+  .ai-condition-critical {
     animation: none !important;
   }
 }
